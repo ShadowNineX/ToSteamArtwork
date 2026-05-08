@@ -1,0 +1,23 @@
+{
+  "name": "tosteamartwork",
+  "module": "src/index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun run src/index.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "node-av": "^5.2.3"
+  },
+  "trustedDependencies": [
+    "@seydx/node-av-win32-x64-mingw",
+    "@seydx/node-av-win32-x64-msvc",
+    "node-av"
+  ]
+}
