@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+import packageJson from "../package.json" with { type: "json" };
 import { defineCommand, runMain } from "citty";
 import { ffmpegPath, isFfmpegAvailable } from "node-av/ffmpeg";
 import { execFile } from "node:child_process";
@@ -468,7 +468,7 @@ function parsePositiveNumber(
 const main = defineCommand({
   meta: {
     name: "to-steam-artwork",
-    version: "1.0.0",
+    version: packageJson.version,
     description:
       "Convert images, GIFs, and videos into Steam-ready featured artwork.",
   },

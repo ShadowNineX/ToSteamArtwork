@@ -10,9 +10,9 @@
 
 ## Features
 
-- **Images** — resize to 630×630px, output as lossless PNG
+- **Images** — resize to 630px wide while preserving aspect ratio, output as lossless PNG
 - **Animated GIFs** — resize while preserving animation
-- **Videos → GIF** — converts and finds the highest quality GIF that fits under a target size (default 5 MB) using a parallel search over frame rate and color count
+- **Videos → GIF** — searches for the highest quality GIF under a target size (default 5 MB), with a minimum-quality fallback when the target cannot be reached
 - **Batch processing** — pass multiple files or directories, with optional recursion
 - **Fast** — parallel quaternary search fires 3 ffmpeg+gifsicle probes simultaneously per round instead of one at a time
 
@@ -28,10 +28,25 @@
 
 ## Installation
 
+Install the published CLI globally:
+
 ```bash
-git clone https://github.com/yourname/ToSteamArtwork
+bun add --global to-steam-artwork
+```
+
+Or run it without installing:
+
+```bash
+bunx to-steam-artwork --help
+```
+
+### From source
+
+```bash
+git clone https://github.com/ShadowNineX/ToSteamArtwork
 cd ToSteamArtwork
 bun install
+bun run build
 bun link
 ```
 
@@ -84,14 +99,35 @@ to-steam-artwork --recurse --overwrite media/
 
 For video→GIF conversion, the tool needs to maximize visual quality while staying under a file size limit. It does this by searching over two quality axes:
 
-1. **Frame rate** — tried in descending order: `60, 48, 30, 24, 20, 15, 12, 10` (starting at `--fps`)
+1. **Frame rate** — tries the requested `--fps` first, then preset levels below it from `60, 48, 30, 24, 20, 15, 12, 10`
 2. **Color count** — binary-searched from 8 to 256 at each fps level
 
 At each fps level, a **parallel quaternary search** runs 3 probes simultaneously (at the 25th, 50th, and 75th percentile of the remaining range), cutting the search space by 75% per round instead of 50%. This roughly halves the number of rounds needed while keeping all CPU cores busy.
 
 The first fps level where any color count fits under the target size wins — fps is prioritized over color depth.
 
-GIFs are post-compressed with `gifsicle --lossy=200 --optimize=3`.
+Video-to-GIF candidates are post-compressed with `gifsicle --lossy=200 --optimize=3` when gifsicle is available.
+
+---
+
+## Development
+
+```bash
+bun run dev        # run the TypeScript source
+bun run typecheck  # strict TypeScript validation
+bun run test       # Vitest CLI contract tests
+bun run build      # create dist/index.mjs with tsdown
+bun run check      # typecheck and test
+```
+
+## Publishing
+
+`prepublishOnly` runs the checks and `prepack` rebuilds `dist/` automatically.
+
+```bash
+bun publish --dry-run
+bun publish
+```
 
 ---
 
