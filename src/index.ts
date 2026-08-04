@@ -1,3 +1,5 @@
+#!/usr/bin/env bun
+import { defineCommand, runMain } from "citty";
 import { ffmpegPath, isFfmpegAvailable } from "node-av/ffmpeg";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -49,54 +51,6 @@ const VIDEO_EXTS = new Set([".mp4", ".mov", ".webm", ".mkv", ".avi"]);
 
 // fps levels tried in descending quality order
 const FPS_LEVELS = [60, 48, 30, 24, 20, 15, 12, 10];
-
-// ── CLI Parsing ───────────────────────────────────────────────────────────────
-
-function parseArgs(argv: string[]): { options: Options; paths: string[] } {
-  const args = argv.slice(2);
-  const options: Options = {
-    width: 630,
-    targetSizeMB: 5,
-    fps: 24,
-    suffix: "_steam_featured_630w",
-    outputDir: null,
-    recurse: false,
-    overwrite: false,
-  };
-  const paths: string[] = [];
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    switch (arg) {
-      case "--width":
-        options.width = Number(args[++i]);
-        break;
-      case "--target-size":
-        options.targetSizeMB = Number(args[++i]);
-        break;
-      case "--fps":
-        options.fps = Number(args[++i]);
-        break;
-      case "--suffix":
-        options.suffix = args[++i]!;
-        break;
-      case "--output-dir":
-        options.outputDir = args[++i]!;
-        break;
-      case "--recurse":
-        options.recurse = true;
-        break;
-      case "--overwrite":
-        options.overwrite = true;
-        break;
-      default:
-        if (arg.startsWith("-")) console.warn(`Unknown option: ${arg}`);
-        else paths.push(arg);
-    }
-  }
-
-  return { options, paths };
-}
 
 // ── File Collection ───────────────────────────────────────────────────────────
 
@@ -431,22 +385,6 @@ async function optimizeVideoToGif(
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-const USAGE = `
-Usage: bun run src/index.ts [options] <files or directories...>
-
-Options:
-  --width <n>           Output width in pixels               (default: 630)
-  --target-size <mb>    Target GIF size in MB                (default: 5)
-  --fps <n>             Starting fps for video→GIF           (default: 24)
-  --suffix <s>          Output filename suffix               (default: _steam_featured_630w)
-  --output-dir <dir>    Output directory                     (default: same as input)
-  --recurse             Process directories recursively
-  --overwrite           Overwrite existing output files
-
-Supported input:  .png .jpg .jpeg .bmp .webp .tif .tiff  .gif  .mp4 .mov .webm .mkv .avi
-Output:           images → .png     GIF / video → .gif
-`.trim();
-
 async function processFile(
   file: string,
   options: Options,
@@ -509,48 +447,132 @@ async function processFile(
   );
 }
 
-async function main(): Promise<void> {
-  const { options, paths } = parseArgs(process.argv);
-
-  if (paths.length === 0) {
-    console.log(USAGE);
-    process.exit(0);
-  }
-
-  const files = collectFiles(paths, options.recurse);
-  if (files.length === 0) {
-    console.error("No supported files found.");
-    process.exit(1);
-  }
-
-  const ff = getFFmpeg();
-  const gs = getGifsicle();
-  const targetBytes = options.targetSizeMB * 1048576;
-
-  if (options.outputDir) {
-    await mkdir(resolvePath(options.outputDir), { recursive: true });
-  }
-  if (!gs) {
-    console.warn(
-      "Note: gifsicle not in PATH — GIF compression less effective. Install gifsicle for best results.\n",
+function parsePositiveNumber(
+  value: string,
+  option: string,
+  integer = false,
+): number {
+  const number = Number(value);
+  if (
+    !Number.isFinite(number) ||
+    number <= 0 ||
+    (integer && !Number.isInteger(number))
+  ) {
+    throw new Error(
+      `${option} must be a positive${integer ? " integer" : " number"}.`,
     );
   }
-
-  console.log(
-    `Files: ${files.length}  Width: ${options.width}px  Target: ${options.targetSizeMB} MB  Start fps: ${options.fps}\n`,
-  );
-
-  let processed = 0;
-  for (const file of files) {
-    try {
-      await processFile(file, options, ff, gs, targetBytes);
-      processed++;
-    } catch (err) {
-      console.error(`  ✗ ${String(err)}\n`);
-    }
-  }
-
-  console.log(`Done. ${processed}/${files.length} converted.`);
+  return number;
 }
 
-await main();
+const main = defineCommand({
+  meta: {
+    name: "to-steam-artwork",
+    version: "1.0.0",
+    description:
+      "Convert images, GIFs, and videos into Steam-ready featured artwork.",
+  },
+  args: {
+    input: {
+      type: "positional",
+      description: "Files or directories to convert",
+      required: true,
+    },
+    width: {
+      type: "string",
+      description: "Output width in pixels",
+      valueHint: "pixels",
+      default: "630",
+    },
+    "target-size": {
+      type: "string",
+      description: "Target GIF size in MB",
+      valueHint: "mb",
+      default: "5",
+    },
+    fps: {
+      type: "string",
+      description: "Starting frame rate for video-to-GIF conversion",
+      valueHint: "fps",
+      default: "24",
+    },
+    suffix: {
+      type: "string",
+      description: "Output filename suffix",
+      valueHint: "suffix",
+      default: "_steam_featured_630w",
+    },
+    "output-dir": {
+      type: "string",
+      description: "Write all output files to this directory",
+      valueHint: "directory",
+    },
+    recurse: {
+      type: "boolean",
+      description: "Process directories recursively",
+      alias: "r",
+      default: false,
+    },
+    overwrite: {
+      type: "boolean",
+      description: "Overwrite existing output files",
+      alias: "f",
+      default: false,
+    },
+  },
+  async run({ args }) {
+    try {
+      const options: Options = {
+        width: parsePositiveNumber(args.width, "--width", true),
+        targetSizeMB: parsePositiveNumber(args["target-size"], "--target-size"),
+        fps: parsePositiveNumber(args.fps, "--fps", true),
+        suffix: args.suffix,
+        outputDir: args["output-dir"] ?? null,
+        recurse: args.recurse,
+        overwrite: args.overwrite,
+      };
+      const paths = args._;
+      const files = collectFiles(paths, options.recurse);
+      if (files.length === 0) {
+        throw new Error("No supported files found.");
+      }
+
+      const ff = getFFmpeg();
+      const gs = getGifsicle();
+      const targetBytes = options.targetSizeMB * 1048576;
+
+      if (options.outputDir) {
+        await mkdir(resolvePath(options.outputDir), { recursive: true });
+      }
+      if (!gs) {
+        console.warn(
+          "Note: gifsicle not in PATH — GIF compression less effective. Install gifsicle for best results.\n",
+        );
+      }
+
+      console.log(
+        `Files: ${files.length}  Width: ${options.width}px  Target: ${options.targetSizeMB} MB  Start fps: ${options.fps}\n`,
+      );
+
+      let processed = 0;
+      for (const file of files) {
+        try {
+          await processFile(file, options, ff, gs, targetBytes);
+          processed++;
+        } catch (error) {
+          process.exitCode = 1;
+          console.error(`  ✗ ${String(error)}\n`);
+        }
+      }
+
+      console.log(`Done. ${processed}/${files.length} converted.`);
+    } catch (error) {
+      process.exitCode = 1;
+      console.error(
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  },
+});
+
+await runMain(main);

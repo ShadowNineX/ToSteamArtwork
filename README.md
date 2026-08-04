@@ -32,6 +32,7 @@
 git clone https://github.com/yourname/ToSteamArtwork
 cd ToSteamArtwork
 bun install
+bun link
 ```
 
 ---
@@ -39,7 +40,7 @@ bun install
 ## Usage
 
 ```bash
-bun run src/index.ts [options] <files or directories...>
+to-steam-artwork [options] <files or directories...>
 ```
 
 ### Options
@@ -58,13 +59,13 @@ bun run src/index.ts [options] <files or directories...>
 
 ```bash
 # Convert a video to GIF under 5 MB
-bun run src/index.ts media/clip.mp4
+to-steam-artwork media/clip.mp4
 
 # Target 4.5 MB, start at 60fps, overwrite if exists
-bun run src/index.ts --overwrite --target-size 4.5 --fps 60 media/clip.mp4
+to-steam-artwork --overwrite --target-size 4.5 --fps 60 media/clip.mp4
 
 # Batch convert an entire folder
-bun run src/index.ts --recurse --overwrite media/
+to-steam-artwork --recurse --overwrite media/
 ```
 
 ### Supported formats
